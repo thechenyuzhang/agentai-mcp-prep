@@ -1,15 +1,33 @@
-# Agent AI · One question, two sources
+# Agent AI · Which answer applies to my version?
 
-A document and a web search can produce different answers to the same question. This teaching app lets a reader compare them side by side. The React client labels each answer by source, and the Express server sends one trimmed question through two paths.
+> Can I import a text file?
 
-## Walk through a comparison
+Imagine running version 1 of an application. Its handbook says “PDF only.” A web result announces “TXT imports available in version 2.” Both statements could be accurate, yet following the newer advice would fail today.
 
-Imagine a public PDF describing version 1 of a product. Ask which file formats the product accepts. Compare the PDF answer with the web answer. A discrepancy might reflect a newer release, a missed paragraph, or a model error. Look up the passage and the release information before deciding which claim to use.
+This teaching app puts answers to one question side by side. For the fictional example above, I would check two details before accepting either answer.
+
+| Source | What to check in the original |
+| --- | --- |
+| Uploaded handbook | Find the supported formats table and confirm the handbook version. |
+| Web search | Open the release announcement and check when TXT support first appeared. |
+
+The interface labels the source of each answer. The reader still has to open the originals and verify the claims.
+
+## What changes between the two answers
+
+The React client sends one question to Express. Both paths receive the same trimmed text.
 
 - **Document path.** [chat.js](server/chat.js) loads the last uploaded PDF or a bundled default, splits it into 500-character chunks with zero overlap and builds an in-memory vector store for each question. Retrieved text goes into a prompt that asks the model to acknowledge missing information.
 - **Web path.** [chat-mcp.js](server/chat-mcp.js) connects to a [local MCP server](server/mcp-server.js) over standard I/O. It requests five search results from SerpAPI, then passes the question and result text to a model.
 
 The [comparison handler](server/compare.js) returns `ragAnswer` and `mcpAnswer`. If either path fails, the interface reports the error instead of rendering two blank answers.
+
+## Boundaries
+
+This is a single-user local demo. The server remembers one document path across all callers and leaves uploads on disk. MIME filtering alone cannot validate file contents. Use only public documents you are allowed to share. Questions travel in a GET query and may appear in logs. Each new question reprocesses the PDF.
+
+<details>
+<summary>Check both paths with local stand-ins or run the full comparison</summary>
 
 ## Offline check
 
@@ -25,6 +43,4 @@ Use a recent Node.js release supported by the locked packages. Install the clien
 
 For a live comparison, configure `OPENAI_API_KEY` and `SERPAPI_KEY` in a private server environment. Then `npm run dev` starts the client at `http://localhost:3000` and the server at `http://localhost:5001`. Questions, PDF text and web content may be sent to external providers. Live calls can incur charges.
 
-## Boundaries
-
-This is a single-user local demo. The server remembers one document path across all callers and leaves uploads on disk. MIME filtering alone cannot validate file contents. Use only public documents you are allowed to share. Questions travel in a GET query and may appear in logs. The UI presents generated answers without source-level verification, and a new question reprocesses the PDF.
+</details>
