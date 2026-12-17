@@ -75,17 +75,21 @@ const RenderQA = (props) => {
             </div>
 
             <div style={agentContainer}>
-              <div>
-                <div style={answerContainer}>
-                  <div style={answerLabel}>RAG Answer (from document):</div>
-                  <div style={ragAnswerStyle}>{each.answer.ragAnswer}</div>
-                </div>
+              {each.answer.error ? (
+                <span role="alert">{each.answer.error}</span>
+              ) : (
+                <div>
+                  <div style={answerContainer}>
+                    <div style={answerLabel}>RAG Answer (from document):</div>
+                    <div style={ragAnswerStyle}>{each.answer.ragAnswer}</div>
+                  </div>
 
-                <div style={answerContainer}>
-                  <div style={answerLabel}>MCP Answer (with web search):</div>
-                  <div style={mcpAnswerStyle}>{each.answer.mcpAnswer}</div>
+                  <div style={answerContainer}>
+                    <div style={answerLabel}>MCP Answer (with web search):</div>
+                    <div style={mcpAnswerStyle}>{each.answer.mcpAnswer}</div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         );

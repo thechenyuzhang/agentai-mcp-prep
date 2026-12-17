@@ -23,7 +23,6 @@ const ChatComponent = (props) => {
   const [isRecording, setIsRecording] = useState(false);
   const [speech, setSpeech] = useState();
 
-  // speech recognation
   const {
     transcript,
     listening,
@@ -43,14 +42,8 @@ const ChatComponent = (props) => {
         voice: "Google US English",
         splitSentences: false,
       })
-      .then((data) => {
-        // The "data" object contains the list of available voices and the voice synthesis params
-        console.log("Speech is ready, voices are available", data);
-        setSpeech(speech);
-      })
-      .catch((e) => {
-        console.error("An error occured while initializing : ", e);
-      });
+      .then(() => setSpeech(speech))
+      .catch(() => console.warn("Speech output is unavailable."));
   }, []);
 
   useEffect(() => {
@@ -118,6 +111,8 @@ const ChatComponent = (props) => {
   };
 
   const onSearch = async (question) => {
+    question = question.trim();
+    if (isLoading || !question) return;
     setSearchValue("");
     setIsLoading(true);
 
@@ -128,11 +123,12 @@ const ChatComponent = (props) => {
         },
       });
       handleResp(question, response.data);
-      if (isChatModeOn) {
-        talk(response.data);
+      if (isChatModeOn && speech) {
+        const { ragAnswer, mcpAnswer } = response.data;
+        talk(`Document: ${ragAnswer}. Web: ${mcpAnswer}`);
       }
     } catch (error) {
-      handleResp(question, "somethign went wrong.");
+      handleResp(question, { error: "Could not retrieve answers. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -159,6 +155,7 @@ const ChatComponent = (props) => {
         type="primary"
         size="large"
         danger={isChatModeOn}
+        disabled={!browserSupportsSpeechRecognition || !isMicrophoneAvailable}
         onClick={chatModeClickHandler}
         style={{ marginLeft: "5px" }}
       >

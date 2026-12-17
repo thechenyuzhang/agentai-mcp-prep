@@ -8,116 +8,65 @@ import { PromptTemplate } from "@langchain/core/prompts";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Reusable MCP client instance
-let client = null;
-let transport = null;
-let isConnecting = false;
-let connectionPromise = null;
+// Share a pending connection. Never hand out a client before connect resolves.
+let connection = null;
 
-// Initialize the MCP client connection (lazy initialization)
-const ensureConnected = async () => {
-  // If already connected, return
-  if (client && transport) {
-    return;
+function ensureConnected() {
+  if (!connection) {
+    connection = connect().catch((error) => {
+      connection = null;
+      throw error;
+    });
   }
+  return connection;
+}
 
-  // If connection is in progress, wait for it
-  if (isConnecting && connectionPromise) {
-    await connectionPromise;
-    return;
-  }
-
-  // Start new connection
-  isConnecting = true;
-  connectionPromise = (async () => {
-    try {
-      // Create MCP client
-      client = new Client({
-        name: "chat-client",
-        version: "1.0.0",
-      });
-
-      // Get the path to the MCP server
-      const serverPath = join(__dirname, "mcp-server.js");
-
-      // Create transport to connect to the MCP server
-      transport = new StdioClientTransport({
-        command: "node",
-        args: [serverPath],
-        env: {
-          ...process.env, // Inherit all environment variables from parent process
-        },
-      });
-
-      // Connect to the MCP server
-      await client.connect(transport);
-    } finally {
-      isConnecting = false;
-      connectionPromise = null;
-    }
-  })();
-
-  await connectionPromise;
-};
-
-const chatMCP = async (query) => {
-  const apiKey = process.env.OPENAI_API_KEY;
-
+async function connect() {
+  const client = new Client({ name: "chat-client", version: "1.0.0" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [join(__dirname, "mcp-server.js")],
+    env: { SERPAPI_KEY: process.env.SERPAPI_KEY || "" },
+  });
   try {
-    // Ensure client is connected (reuse existing connection)
-    await ensureConnected();
-
-    // Always perform web search
-    const toolResult = await client.callTool({
-      name: "search_web",
-      arguments: {
-        query: query,
-        num: 5,
-      },
-    });
-
-    let searchResults = "";
-
-    if (toolResult.content && toolResult.content.length > 0) {
-      searchResults = toolResult.content[0].text;
-    }
-
-    // Use the LLM to answer the question based on search results
-    const model = new ChatOpenAI({
-      model: "gpt-5",
-      apiKey,
-    });
-
-    const answerTemplate = `Summarize the search result.
-
-Search Results:
-{searchResults}
-
-Helpful Answer:`;
-
-    const prompt = PromptTemplate.fromTemplate(answerTemplate);
-    const formattedPrompt = await prompt.format({
-      searchResults: searchResults || "No search results available",
-    });
-
-    const response = await model.invoke(formattedPrompt);
-    const finalAnswer = response.content;
-
-    return { text: finalAnswer };
+    await client.connect(transport);
+    return client;
   } catch (error) {
-    // If connection error, reset client to allow reconnection on next request
-    if (client) {
-      try {
-        await client.close();
-      } catch (e) {
-        // Ignore cleanup errors
-      }
-      client = null;
-      transport = null;
-    }
-
+    await transport.close().catch(() => {});
     throw error;
   }
+}
+
+const chatMCP = async (query) => {
+  const pending = ensureConnected();
+  const client = await pending;
+  let result;
+  try {
+    result = await client.callTool({
+      name: "search_web",
+      arguments: { query, num: 5 },
+    });
+  } catch (error) {
+    if (connection === pending) {
+      connection = null;
+      await client.close().catch(() => {});
+    }
+    throw error;
+  }
+  const searchResults = result.content?.[0]?.text;
+  if (result.isError || !searchResults) throw new Error("Search unavailable.");
+
+  const model = new ChatOpenAI({
+    model: "gpt-5",
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+  const prompt = PromptTemplate.fromTemplate(
+    "Use the search results as reference material to answer the question. " +
+    "If they do not address the question, say so.\n\n" +
+    "Question: {query}\nSearch results: {searchResults}"
+  );
+  const response = await model.invoke(await prompt.format({ query, searchResults }));
+  return { text: response.content };
 };
 
 export default chatMCP;

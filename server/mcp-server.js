@@ -45,14 +45,10 @@ server.registerTool(
           },
         ],
       };
-    } catch (error) {
+    } catch {
       return {
-        content: [
-          {
-            type: "text",
-            text: `Error performing web search: ${error.message}`,
-          },
-        ],
+        isError: true,
+        content: [{ type: "text", text: "Web search unavailable." }],
       };
     }
   }

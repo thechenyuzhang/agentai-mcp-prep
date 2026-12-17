@@ -25,7 +25,9 @@ const uploadToBackend = async (file) => {
 
 const attributes = {
   name: "file",
-  multiple: true,
+  multiple: false,
+  maxCount: 1,
+  accept: ".pdf,application/pdf",
   customRequest: async ({ file, onSuccess, onError }) => {
     const response = await uploadToBackend(file);
     if (response && response.status === 200) {
@@ -38,21 +40,15 @@ const attributes = {
   },
   onChange(info) {
     const { status } = info.file;
-    if (status !== "uploading") {
-      console.log(info.file, info.fileList);
-    }
     if (status === "done") {
       message.success(`${info.file.name} file uploaded successfully.`);
     } else if (status === "error") {
       message.error(`${info.file.name} file upload failed.`);
     }
   },
-  onDrop(e) {
-    console.log("Dropped files", e.dataTransfer.files);
-  },
 };
 
-const pdfUploader = () => {
+const PdfUploader = () => {
   return (
     <Dragger {...attributes}>
       <p className="ant-upload-drag-icon">
@@ -62,11 +58,11 @@ const pdfUploader = () => {
       <p className="ant-upload-text">Click or drag to upload</p>
 
       <p className="ant-upload-hint">
-        support for a single upload. Stricly prohibited from uploading company
-        information.
+        Use one public PDF. Its contents may be sent to external services.
+        Do not upload confidential information.
       </p>
     </Dragger>
   );
 };
 
-export default pdfUploader;
+export default PdfUploader;

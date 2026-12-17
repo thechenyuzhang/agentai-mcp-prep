@@ -3,7 +3,6 @@ import PdfUploader from "./components/PdfUploader";
 import ChatComponent from "./components/ChatComponent";
 import RenderQA from "./components/RenderQA";
 import { Layout, Typography } from "antd";
-import pdfUploader from "./components/PdfUploader";
 
 const chatComponentStyle = {
   position: "fixed",
